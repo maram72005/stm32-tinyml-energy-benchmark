@@ -1,0 +1,7 @@
+Modèle          : micro
+Paramètres      : 1 762
+Taille int8     : 7.4 Ko
+Précision float : 44.6 %
+Précision int8  : 43.9 %
+Animal oui/non  : 75.8 %
+Images en flash : 24 (72 Ko)
