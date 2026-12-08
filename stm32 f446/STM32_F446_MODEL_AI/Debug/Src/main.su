@@ -1,0 +1,11 @@
+../Src/main.c:30:6:TRIGGER_Init	4	static
+../Src/main.c:43:6:CYCLES_Init	4	static
+../Src/main.c:50:10:DWT_CyclesToUs	64	static
+../Src/main.c:56:6:CYCLES_DelayMs	24	static
+../Src/main.c:66:13:UART2_SetBaud	16	static
+../Src/main.c:75:13:CLOCK_SetHSI	8	static
+../Src/main.c:110:5:CLOCK_Set	40	static
+../Src/main.c:176:5:AI_Init	24	static
+../Src/main.c:204:5:AI_Run	32	static
+../Src/main.c:236:10:AI_Benchmark	88	static
+../Src/main.c:266:5:main	184	static

@@ -1,0 +1,17 @@
+22:57:26 **** Incremental Build of configuration Debug for project STM32_F446_MODEL_AI ****
+make -j8 all 
+arm-none-eabi-gcc "../Src/main.c" -mcpu=cortex-m4 -std=gnu11 -g3 -DDEBUG -DSTM32 -DSTM32F4 -DSTM32F446RETx -DNUCLEO_F446RE -c -I../Inc -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/Drivers/CMSIS/Device/ST/STM32F4xx/Include" -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/Drivers/CMSIS/Include" -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/Middlewares" -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/Middlewares/ST/AI/Inc" -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/Middlewares/ST/AI/Misc/Inc" -I"C:/Users/Administrateur/Desktop/maram/master 1 s1/projet/stm32-tinyml-energy-benchmark/stm32 f446/STM32_F446_MODEL_AI/AI/App" -O0 -ffunction-sections -fdata-sections -Wall -fstack-usage -fcyclomatic-complexity -MMD -MP -MF"Src/main.d" -MT"Src/main.o" --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -o "Src/main.o"
+arm-none-eabi-gcc -o "STM32_F446_MODEL_AI.elf" @"objects.list"  -l:NetworkRuntime1200_CM4_GCC.a -mcpu=cortex-m4 -T"C:\Users\Administrateur\Desktop\maram\master 1 s1\projet\stm32-tinyml-energy-benchmark\stm32 f446\STM32_F446_MODEL_AI\STM32F446RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="STM32_F446_MODEL_AI.map" -Wl,--gc-sections -static -L"C:\Users\Administrateur\Desktop\maram\master 1 s1\projet\stm32-tinyml-energy-benchmark\stm32 f446\STM32_F446_MODEL_AI\Middlewares\ST\AI\Lib" --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+Finished building target: STM32_F446_MODEL_AI.elf
+ 
+arm-none-eabi-size  STM32_F446_MODEL_AI.elf 
+arm-none-eabi-objdump -h -S STM32_F446_MODEL_AI.elf  > "STM32_F446_MODEL_AI.list"
+   text	   data	    bss	    dec	    hex	filename
+ 104104	   2576	   5928	 112608	  1b7e0	STM32_F446_MODEL_AI.elf
+Finished building: default.size.stdout
+ 
+Finished building: STM32_F446_MODEL_AI.list
+ 
+
+22:57:29 Build Finished. 0 errors, 0 warnings. (took 2s.722ms)
+

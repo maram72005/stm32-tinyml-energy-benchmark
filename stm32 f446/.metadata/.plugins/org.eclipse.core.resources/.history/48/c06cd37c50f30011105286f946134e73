@@ -1,0 +1,165 @@
+#include <stdint.h>
+#include <string.h>
+#include <stm32f446xx.h>
+#include <stdio.h>
+#include "main.h"
+#include "gpio.h"
+#include "usart.h"
+#include "timer.h"
+#include "util.h"
+
+#include "network.h"
+#include "network_data.h"
+#include "test_images.h"
+
+/* Frequence du CPU : 16 MHz par defaut (HSI). A changer si tu montes l'horloge. */
+#define CPU_FREQ_HZ     16000000UL
+#define NB_REPETITIONS  10U
+
+/* ---------------- Ligne de declenchement PA8 (D7) pour l'oscilloscope ---------------- */
+void TRIGGER_Init(void)
+{
+	RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+	GPIOA->MODER &= ~(3U << (8 * 2));
+	GPIOA->MODER |=  (1U << (8 * 2));      /* sortie */
+	GPIOA->OSPEEDR |= (3U << (8 * 2));     /* vitesse haute */
+	GPIOA->BSRR = 1U << (8 + 16);          /* a 0 */
+}
+
+#define TRIGGER_HIGH()  (GPIOA->BSRR = 1U << 8)
+#define TRIGGER_LOW()   (GPIOA->BSRR = 1U << (8 + 16))
+
+/* ---------------- Compteur de cycles DWT ---------------- */
+void DWT_Init(void)
+{
+	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+	DWT->CYCCNT = 0;
+	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+uint32_t DWT_CyclesToUs(uint32_t cycles)
+{
+	return (uint32_t)(((uint64_t)cycles * 1000000ULL) / CPU_FREQ_HZ);
+}
+
+/* ---------------- Reseau de neurones (X-CUBE-AI) ---------------- */
+static ai_handle network = AI_HANDLE_NULL;
+AI_ALIGNED(32) static ai_u8 activations[AI_NETWORK_DATA_ACTIVATIONS_SIZE];
+AI_ALIGNED(32) static ai_i8 in_buf[TAILLE_IMAGE];
+AI_ALIGNED(32) static ai_i8 out_buf[NB_CLASSES];
+static ai_buffer *ai_input;
+static ai_buffer *ai_output;
+
+int AI_Init(void)
+{
+	const ai_handle acts[] = { activations };
+
+	RCC->AHB1ENR |= RCC_AHB1ENR_CRCEN;     /* exige par la bibliotheque X-CUBE-AI */
+
+	ai_error err = ai_network_create_and_init(&network, acts, NULL);
+	if (err.type != AI_ERROR_NONE) {
+		printf("Erreur init IA : type=%d code=%d\r\n", err.type, err.code);
+		return -1;
+	}
+
+	ai_input  = ai_network_inputs_get(network, NULL);
+	ai_output = ai_network_outputs_get(network, NULL);
+	if (ai_input[0].data == NULL)  ai_input[0].data  = AI_HANDLE_PTR(in_buf);
+	if (ai_output[0].data == NULL) ai_output[0].data = AI_HANDLE_PTR(out_buf);
+
+	printf("IA prete : %lu octets d'activations\r\n",
+	       (unsigned long)AI_NETWORK_DATA_ACTIVATIONS_SIZE);
+	return 0;
+}
+
+/* Lance une inference sur une image, renvoie la classe predite (ou -1) */
+int AI_Run(const int8_t *image, uint32_t *cycles)
+{
+	memcpy((void *)ai_input[0].data, image, TAILLE_IMAGE);
+
+	DWT->CYCCNT = 0;
+	TRIGGER_HIGH();
+	ai_i32 n = ai_network_run(network, ai_input, ai_output);
+	TRIGGER_LOW();
+	*cycles = DWT->CYCCNT;
+
+	if (n != 1) {
+		ai_error err = ai_network_get_error(network);
+		printf("Erreur inference : type=%d code=%d\r\n", err.type, err.code);
+		return -1;
+	}
+
+	const ai_i8 *scores = (const ai_i8 *)ai_output[0].data;
+	int best = 0;
+	for (int i = 1; i < NB_CLASSES; i++) {
+		if (scores[i] > scores[best]) best = i;
+	}
+	return best;
+}
+
+const char *AI_Phrase(int c)
+{
+	if (c == CLASSE_HUMAIN)       return "C'est un humain";
+	if (c == CLASSE_OBJET)        return "Ce n'est pas un animal";
+	if (c == CLASSE_AUTRE_ANIMAL) return "C'est un autre animal";
+	return "C'est un animal";
+}
+
+/* Passe toutes les images de test et affiche les resultats */
+void AI_Benchmark(void)
+{
+	uint32_t ok = 0;
+	uint64_t total = 0;
+
+	for (uint32_t i = 0; i < NB_IMAGES_TEST; i++) {
+		uint32_t cycles = 0, min_cycles = 0xFFFFFFFFU;
+		int pred = -1;
+
+		for (uint32_t r = 0; r < NB_REPETITIONS; r++) {
+			pred = AI_Run(images_test[i], &cycles);
+			if (cycles < min_cycles) min_cycles = cycles;
+			total += cycles;
+		}
+
+		int vrai = etiquettes_test[i];
+		if (pred == vrai) ok++;
+
+		printf("[%2lu] vrai=%-12s predit=%-12s %-22s %s %8lu cycles %7lu us\r\n",
+		       (unsigned long)i, noms_classes[vrai],
+		       (pred >= 0) ? noms_classes[pred] : "erreur",
+		       (pred >= 0) ? AI_Phrase(pred) : "",
+		       (pred == vrai) ? "OK " : "NON",
+		       (unsigned long)min_cycles, (unsigned long)DWT_CyclesToUs(min_cycles));
+	}
+
+	uint32_t moy = (uint32_t)(total / (NB_IMAGES_TEST * NB_REPETITIONS));
+	printf("--- %lu/%u justes, moyenne %lu cycles = %lu us par inference ---\r\n\r\n",
+	       (unsigned long)ok, NB_IMAGES_TEST,
+	       (unsigned long)moy, (unsigned long)DWT_CyclesToUs(moy));
+}
+
+int main(void)
+{
+	FPU_Init();
+	GPIO_Init();
+	USART2_Init();
+	SYSTICK_Init();
+	TRIGGER_Init();
+	DWT_Init();
+
+	printf("\r\n=== Benchmark IA STM32F446 a %lu MHz ===\r\n",
+	       (unsigned long)(CPU_FREQ_HZ / 1000000UL));
+
+	if (AI_Init() != 0) {
+		while (1) {                     /* erreur : la LED clignote vite */
+			SYSTICK_Delay(100);
+			GPIOA->ODR ^= 1 << 5;
+		}
+	}
+
+	while (1) {
+		GPIOA->ODR ^= 1 << 5;
+		AI_Benchmark();
+		SYSTICK_Delay(1000);
+	}
+}
